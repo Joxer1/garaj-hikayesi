@@ -303,7 +303,8 @@ public sealed class DealerGame : MonoBehaviour
         driveUntil = Time.unscaledTime + 90;
         if (catalog != null)
         {
-            engineSource = unit.gameObject.GetComponent<AudioSource>() ?? unit.gameObject.AddComponent<AudioSource>();
+            if (!unit.gameObject.TryGetComponent<AudioSource>(out engineSource))
+                engineSource = unit.gameObject.AddComponent<AudioSource>();
             engineSource.spatialBlend = .72f;
             engineSource.minDistance = 2;
             engineSource.maxDistance = 21;
@@ -432,7 +433,8 @@ public sealed class DealerGame : MonoBehaviour
         if (catalog == null || catalog.people == null || catalog.people.Length <= index || catalog.people[index] == null) return null;
         var figure = Instantiate(catalog.people[index], root, false);
         NormalizeFloor(figure);
-        var anim = figure.GetComponent<Animator>() ?? figure.AddComponent<Animator>();
+        if (!figure.TryGetComponent<Animator>(out var anim))
+            anim = figure.AddComponent<Animator>();
         anim.applyRootMotion = false;
         anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
         if (catalog.peopleControllers != null && catalog.peopleControllers.Length>index) anim.runtimeAnimatorController=catalog.peopleControllers[index];
@@ -440,7 +442,8 @@ public sealed class DealerGame : MonoBehaviour
     }
     Material Mat(Color color,Texture texture=null,Vector2 tiling=default)
     {
-        var shader = catalog != null && catalog.surfaceShader != null ? catalog.surfaceShader : Shader.Find("Standard") ?? Shader.Find("Universal Render Pipeline/Lit");
+        var shader = catalog != null && catalog.surfaceShader != null ? catalog.surfaceShader : Shader.Find("Standard");
+        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
         var m = new Material(shader){ color=color };
         if(texture!=null) m.mainTexture=texture;
         if(tiling!=Vector2.zero) m.mainTextureScale=tiling;
