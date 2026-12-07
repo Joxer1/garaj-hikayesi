@@ -41,7 +41,10 @@ public sealed class DealerGame : MonoBehaviour
         Application.targetFrameRate = 60;
         QualitySettings.vSyncCount = 0;
         QualitySettings.shadows = ShadowQuality.All;
-        QualitySettings.shadowDistance = 46;
+        QualitySettings.shadowDistance = 36;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        QualitySettings.pixelLightCount = 1;
+#endif
         QualitySettings.antiAliasing = 2;
         if (catalog == null) catalog = Resources.Load<DealerCatalog>("DealerCatalog");
         MakeLocation();
@@ -441,13 +444,11 @@ public sealed class DealerGame : MonoBehaviour
         var soffit=new Material(walnut) { mainTextureScale=new Vector2(2.8f,2.5f) };
         soffit.SetTextureScale("_BumpMap",soffit.mainTextureScale);
         soffit.SetTextureScale("_MetallicGlossMap",soffit.mainTextureScale);
-        var glass=Mat(new Color(.87f,.92f,.89f,.075f));
-        glass.SetFloat("_Mode",3); glass.SetInt("_SrcBlend",(int)UnityEngine.Rendering.BlendMode.One);
-        glass.SetInt("_DstBlend",(int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-        glass.SetInt("_ZWrite",0); glass.SetOverrideTag("RenderType","Transparent");
-        glass.DisableKeyword("_ALPHATEST_ON"); glass.DisableKeyword("_ALPHABLEND_ON");
-        glass.EnableKeyword("_ALPHAPREMULTIPLY_ON");
-        glass.SetFloat("_Glossiness",.53f); glass.renderQueue=(int)UnityEngine.Rendering.RenderQueue.Transparent;
+        // An explicit unlit pass keeps the windows transparent in WebGL without
+        // depending on a dynamically selected Standard shader variant.
+        var glassShader=Resources.Load<Shader>("Showroom/Look/ShowroomGlass");
+        var glass=glassShader != null ? new Material(glassShader) : Mat(Color.clear);
+        glass.color=new Color(.74f,.82f,.80f,.055f);
         var lit=Mat(new Color(1,.84f,.55f));
         lit.EnableKeyword("_EMISSION"); lit.SetColor("_EmissionColor",new Color(1.1f,.66f,.29f)*1.08f);
         var screen=Mat(new Color(.19f,.28f,.23f));
@@ -461,7 +462,12 @@ public sealed class DealerGame : MonoBehaviour
             var piece=Floor(name,new Vector3(x,y,z),new Vector3(w,h,d),mat,solid);
             piece.transform.SetParent(room.transform,true);
             if (mat == glass || mat == galleryGlass)
-                piece.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            {
+                var pane=piece.GetComponent<Renderer>();
+                pane.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                pane.receiveShadows=false;
+                pane.enabled=glassShader != null;
+            }
             if (!solid && (name == "Izgara dişi" || name == "Tavan lambrisi" ||
                           name == "Armatür askısı" || name == "Sıcak çift tüplü armatür" ||
                           name == "Kepenk üst cam dikmesi" || name.StartsWith("Pencere çelik",StringComparison.Ordinal)))
@@ -528,6 +534,9 @@ public sealed class DealerGame : MonoBehaviour
             var lamp=new GameObject("Sıcak galeri ışığı").AddComponent<Light>();
             lamp.transform.SetParent(room.transform,false); lamp.transform.position=p;
             lamp.type=LightType.Point;lamp.range=6.4f;lamp.intensity=1.38f;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            lamp.renderMode=LightRenderMode.ForceVertex;
+#endif
             lamp.color=new Color(1f,.78f,.53f);lamp.shadows=LightShadows.None;
         }
         // Accessible desk, with the same interaction identifier and NPCs as before.
