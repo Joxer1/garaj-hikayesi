@@ -1,0 +1,78 @@
+name: Hazır Unity WebGL paketini yayınla
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Derleyen sürümün webgl- ile başlayan Release etiketi
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: garage-webgl-pages
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Sürüme bağlı kaynak dosyalarını al
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Etiket ile kaynak sürümünü doğrula
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          local_sha=$(git rev-parse HEAD)
+          main_sha=$(git ls-remote --exit-code "https://github.com/$RELEASE_REPO.git" refs/heads/main | cut -f1)
+          if [[ ! "$RELEASE_TAG" =~ ^webgl-[a-f0-9]{40}$ || "$RELEASE_TAG" != "webgl-$local_sha" || "$local_sha" != "$main_sha" ]]; then
+            echo "::error::Hazır WebGL paketi güncel main commit'ine ait değil."
+            exit 1
+          fi
+      - name: WebGL arşivini GitHub Release üzerinden al
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern GarajHikayesi-WebGL.zip --dir _download
+      - name: Arşivi güvenle doğrula ve Pages dosyalarını hazırla
+        run: |
+          python3 tools/unpack_web.py _download/GarajHikayesi-WebGL.zip _unpacked
+          python3 tools/stage_web.py _unpacked _site "$GITHUB_SHA"
+      - name: Pages paketini oluştur
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          path: _site
+  deploy:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Pages ayarlarını doğrula
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
+      - name: Oyunu yayınla
+        id: pages
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+      - name: Yayımlanan sürümü kontrol et
+        env:
+          PAGE_URL: ${{ steps.pages.outputs.page_url }}
+        run: |
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 15 "${PAGE_URL%/}/build.json?v=$GITHUB_SHA-$attempt" -o /tmp/garaj-release.json &&
+               python3 -c 'import json,os; assert json.load(open("/tmp/garaj-release.json"))["commit"] == os.environ["GITHUB_SHA"]'; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'Yayımlanan sürüm doğrulanamadı.' >&2
+          exit 1

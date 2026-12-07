@@ -130,8 +130,16 @@ public static class DealerSetup
     public static void BuildWeb()
     {
         ConfigureWeb();
-        Directory.CreateDirectory("Builds/WebGL");
-        RunWebBuild("Builds/WebGL");
+        string id=Guid.NewGuid().ToString("N");
+        string temporaryBuild=Path.Combine("Builds", "WebGL-" + id);
+        string zip=Path.Combine("Builds","GarajHikayesi-WebGL.zip");
+        string pending=zip+"."+id;
+        Directory.CreateDirectory(temporaryBuild);
+        RunWebBuild(temporaryBuild);
+        System.IO.Compression.ZipFile.CreateFromDirectory(temporaryBuild,pending,System.IO.Compression.CompressionLevel.Fastest,false);
+        if(File.Exists(zip)) File.Replace(pending,zip,null);
+        else File.Move(pending,zip);
+        Debug.Log("GitHub Pages paketi: "+Path.GetFullPath(zip));
     }
     // The GameCI action sets -customBuildPath; direct batch invocations can set it too.
     public static void BuildWebCI()
