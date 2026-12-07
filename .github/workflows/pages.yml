@@ -1,0 +1,84 @@
+name: Unity WebGL ve GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: garage-webgl-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Projeyi al
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Projeyi ve ekonomi kurallarını doğrula
+        run: |
+          python3 tools/check-project.py
+          dotnet run --project tools/economy/EconomyChecks.csproj
+      - name: Unity etkinleştirmesi hazır mı?
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -z "$UNITY_LICENSE" ] || [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
+            echo "::error::Unity etkinleştirmesi eksik. Ayrıntı: docs/GITHUB-PAGES.md"
+            exit 1
+          fi
+      - name: Unity WebGL derle
+        uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: 6000.0.75f1
+          targetPlatform: WebGL
+          buildName: GarajHikayesi
+          buildMethod: DealerSetup.BuildWebCI
+          buildsPath: build
+      - name: Oyun dosyalarını hazırla ve doğrula
+        run: python3 tools/stage_web.py build _site "$GITHUB_SHA"
+      - name: Pages paketini oluştur
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Pages ayarlarını doğrula
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
+      - name: Oyunu yayınla
+        id: pages
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+      - name: Yayımlanan sürüm doğru mu?
+        env:
+          PAGE_URL: ${{ steps.pages.outputs.page_url }}
+        run: |
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 15 "${PAGE_URL%/}/build.json?v=$GITHUB_SHA-$attempt" -o /tmp/garaj-release.json &&
+               python3 -c 'import json,os; assert json.load(open("/tmp/garaj-release.json"))["commit"] == os.environ["GITHUB_SHA"]'; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'Yayımlanan sürüm doğrulanamadı.' >&2
+          exit 1

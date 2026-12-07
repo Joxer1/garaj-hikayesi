@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111815">
+<title>Garaj Hikâyesi</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#111815;color:#f4f1e5}
+*{box-sizing:border-box}body{margin:0;display:grid;min-height:100vh;min-height:100dvh;place-items:center}
+main{width:100%;height:100vh;height:100dvh;position:relative}
+canvas{display:block;width:100%;height:100%;background:#111815;outline:none}section{position:absolute;inset:0;display:grid;place-content:center;padding:24px;text-align:center;background:radial-gradient(ellipse at 50% 30%,#34483b,#111815 62%)}
+[hidden]{display:none!important}h1{font-size:clamp(38px,8vw,105px);letter-spacing:-.07em;line-height:1;margin:.22em 0}p{margin:8px 0 18px;color:#c6cdbf}
+small{color:#ffd580;letter-spacing:.17em;font-weight:700}progress{display:block;width:min(330px,75vw);accent-color:#eec46b;margin:auto}
+button{position:absolute;bottom:12px;right:12px;border:1px solid #93988b;background:#141c16dd;color:#f7f3e3;border-radius:6px;padding:6px 12px;font:12px system-ui}
+button:focus-visible{outline:2px solid #ffd580}a{color:#ffd580}
+</style>
+</head>
+<body>
+<main id="game" data-state="loading">
+<canvas tabindex="0" id="canvas" aria-label="Garaj Hikâyesi oyun ekranı"></canvas>
+<section id="load"><small>GALERİ SİMÜLATÖRÜ</small><h1>Garaj Hikâyesi</h1><p id="status" role="status">Oyun yükleniyor…</p><progress id="progress" max="1" value="0"></progress></section>
+<button id="full" type="button" hidden>Tam ekran</button>
+</main>
+<script>
+(() => {
+  const game=document.getElementById('game'), canvas=document.getElementById('canvas');
+  const load=document.getElementById('load'), status=document.getElementById('status');
+  const progress=document.getElementById('progress'), full=document.getElementById('full');
+  function fail(err) {
+    game.dataset.state='error';
+    load.hidden=false;
+    progress.hidden=true;
+    status.textContent='Oyun açılamadı. WebGL 2 destekleyen güncel bir masaüstü tarayıcıyla yeniden dene.';
+    console.error(err);
+  }
+  const config={
+    dataUrl:'Build/{{{ DATA_FILENAME }}}',
+    frameworkUrl:'Build/{{{ FRAMEWORK_FILENAME }}}',
+    codeUrl:'Build/{{{ CODE_FILENAME }}}',
+    streamingAssetsUrl:'StreamingAssets',
+    companyName:'Garaj Hikâyesi',
+    productName:'Garaj Hikâyesi',
+    productVersion:'{{{ PRODUCT_VERSION }}}',
+    devicePixelRatio:Math.min(window.devicePixelRatio || 1,1.5),
+    showBanner(message,level) {
+      if(level==='error')fail(message); else console.warn(message);
+    }
+  };
+  const loader=document.createElement('script');
+  loader.src='Build/{{{ LOADER_FILENAME }}}';
+  loader.onerror=() => fail('Unity loader could not be downloaded');
+  loader.onload=() => {
+    createUnityInstance(canvas,config,n=>{progress.value=n;}).then(instance=>{
+      if(game.dataset.state==='error') return;
+      game.dataset.state='ready';load.hidden=true;full.hidden=false;
+      full.onclick=()=>{instance.SetFullscreen(1);canvas.focus();};
+      canvas.addEventListener('pointerdown',()=>canvas.focus());
+    }).catch(fail);
+  };
+  document.body.appendChild(loader);
+})();
+</script>
+</body>
+</html>
