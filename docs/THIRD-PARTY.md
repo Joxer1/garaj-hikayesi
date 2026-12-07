@@ -19,3 +19,8 @@ Bu listede yer alan varlıklar [CC0 1.0](https://creativecommons.org/publicdomai
 | `Sound/EngineStart.wav` | [Car engine start 01](https://opengameart.org/content/car-engine-start-01) | looneybits; kaynak `generic_car_startengine.wav`. |
 
 FBX'ler hazır animasyonları taşır; Unity'de klip isimleri `HumanArmature|Idle` biçiminde görünebilir. Renk paletleri gömülü gelmezse aynı klasördeki `*Palette.png` görselini ilgili malzemenin Base Map/Albedo alanına takın. `AsphaltNormal.jpg` için Normal Map dokusu türü seçilir.
+
+### Galeri satış ofisi (CC0)
+
+- GuestChair: [Office Chair, Quaternius](https://poly.pizza/m/UfKvrZBK6C). Kaynak GLB, Unity için FBX'e dönüştürüldü ve oyunda tekrar renklendirildi.
+- OfficePlant ve atlası: [Plant, Quaternius](https://poly.pizza/m/VwXvoIpCHP). Kaynak GLB, Unity için FBX ve PNG'ye dönüştürüldü.

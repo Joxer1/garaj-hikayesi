@@ -15,7 +15,7 @@ public sealed class DealerGame : MonoBehaviour
     readonly Dictionary<string, Transform> parked = new Dictionary<string, Transform>();
     readonly Dictionary<Transform, string> hits = new Dictionary<Transform, string>();
     readonly List<Transform> stock = new List<Transform>();
-    readonly Vector3 start = new Vector3(-6, .03f, 1);
+    readonly Vector3 start = new Vector3(-12.15f, .035f, -3.82f);
     Material asphalt, concrete, trim, paint, dirt;
     AudioSource engineSource, ignition;
     Animator clerk, client;
@@ -46,7 +46,7 @@ public sealed class DealerGame : MonoBehaviour
         if (catalog == null) catalog = Resources.Load<DealerCatalog>("DealerCatalog");
         MakeLocation();
         player = new GameObject("Oyuncu").transform;
-        player.SetPositionAndRotation(start, Quaternion.Euler(0, 62, 0));
+        player.SetPositionAndRotation(start, Quaternion.Euler(0, 52, 0));
         var cameraObject = new GameObject("Oyuncu Kamerası");
         eye = cameraObject.AddComponent<Camera>();
         eye.tag = "MainCamera";
@@ -58,7 +58,7 @@ public sealed class DealerGame : MonoBehaviour
         motion = player.gameObject.AddComponent<DealerMotion>();
         motion.Initialize(eye);
         motion.Interacted += Interact;
-        motion.Teleport(start, Quaternion.Euler(0, 62, 0));
+        motion.Teleport(start, Quaternion.Euler(0, 52, 0));
         ui = gameObject.AddComponent<DealerUI>();
         ui.Configure(NewCareer, LoadCareer, SaveAndTitle, HasSave);
         ui.ShowTitle();
@@ -137,12 +137,12 @@ public sealed class DealerGame : MonoBehaviour
     {
         if (motion.IsDriving) ReturnDrive(true);
         SaveCareer();
-        motion.Teleport(start, Quaternion.Euler(0, 62, 0));
+        motion.Teleport(start, Quaternion.Euler(0, 52, 0));
         ui.ShowTitle();
     }
     void OnEnterGame()
     {
-        motion.Teleport(start, Quaternion.Euler(0,62,0));
+        motion.Teleport(start, Quaternion.Euler(0,52,0));
         SyncStock();
         ui.ShowGame();
         ui.Toast("Ön avludaki araçları E ile incele. Galeri masası solda.");
@@ -180,11 +180,12 @@ public sealed class DealerGame : MonoBehaviour
         if (clientRoot != null && !ui.BlocksControls)
         {
             customerPhase = (customerPhase + Time.deltaTime / 12) % 4f;
-            Vector3 a = new Vector3(-5.8f, 0, 7), b = new Vector3(-5.8f, 0, 1.6f);
-            bool moving = customerPhase < .92f || (customerPhase > 2f && customerPhase < 2.92f);
+            Vector3 a = new Vector3(-2.20f,0,.96f), b = new Vector3(-7.05f,0,3.05f);
+            bool moving = customerPhase < 1f || (customerPhase > 2f && customerPhase < 3f);
             float pos = customerPhase < 1f ? customerPhase : customerPhase < 2f ? 1f : 3f - customerPhase;
-            if (moving) clientRoot.position = Vector3.Lerp(a, b, Mathf.Clamp01(pos));
-            clientRoot.rotation = Quaternion.Slerp(clientRoot.rotation, Quaternion.Euler(0, moving ? (customerPhase < 1f ? 180 : 0) : 90, 0), Time.deltaTime * 5);
+            clientRoot.position = Vector3.Lerp(a,b,Mathf.Clamp01(pos));
+            Vector3 heading = moving ? (customerPhase < 1f ? b-a : a-b) : (pos>0.5f ? Vector3.forward : Vector3.left);
+            clientRoot.rotation = Quaternion.Slerp(clientRoot.rotation,Quaternion.LookRotation(heading),Time.deltaTime*5);
             if (Time.time > lastTalk && client != null && client.runtimeAnimatorController != null) client.SetBool("Walking", moving);
         }
     }
@@ -367,8 +368,8 @@ public sealed class DealerGame : MonoBehaviour
         var sun = new GameObject("İkindi güneşi").AddComponent<Light>();
         sun.type = LightType.Directional;
         sun.transform.rotation = Quaternion.Euler(47, -132, 0);
-        sun.intensity = 1.08f;
-        sun.color = new Color(1,.92f,.82f);
+        sun.intensity = 1.16f;
+        sun.color = new Color(1,.833f,.662f);
         sun.shadows = LightShadows.Soft;
         asphalt = Mat(new Color(.74f,.72f,.69f), catalog?.asphalt, new Vector2(8, 16));
         if(catalog != null && catalog.asphaltNormal != null && asphalt.HasProperty("_BumpMap"))
@@ -411,17 +412,180 @@ public sealed class DealerGame : MonoBehaviour
         }
         AddPiece(catalog?.props,0,new Vector3(.64f,0,34),0,2.4f,pmat,false);
         AddPiece(catalog?.props,0,new Vector3(5.35f,0,34),0,2.4f,pmat,false);
-        AddPiece(catalog?.props,2,new Vector3(-12.6f,0,4.6f),124,1.3f,pmat,false);
+        AddPiece(catalog?.props,2,new Vector3(-13.1f,0,8.2f),124,1.3f,pmat,false);
         AddPiece(catalog?.industrial,5,new Vector3(-13.4f,0,23.5f),0,5.5f,imat,true);
-        AddPiece(catalog?.props,3,new Vector3(-8.9f,0,4.9f),22,2.5f,pmat,false);
-        var desk = Floor("Galeri masası", new Vector3(-8.2f,.42f,3.9f),new Vector3(2.4f,.84f,.94f),trim);
-        hits[desk.transform] = "$desk";
-        Label("GARAJ HİKÂYESİ",new Vector3(-8.2f,1.35f,3.40f),0,.12f);
-        Label("GALERİ MASASI",new Vector3(-8.2f,.83f,3.39f),0,.077f);
+        MakeShowroom();
         Label("İKİNCİ EL  /  PAZAR",new Vector3(6,2.12f,4.65f),0,.13f);
         Label("GALERİ STOKU",new Vector3(6,2.12f,13.45f),0,.13f);
-        clerk = CreateNpc(0,"Galeri çalışanı",new Vector3(-8.2f,0,4.72f),180,"$desk",out _);
-        client = CreateNpc(1,"Alıcı",new Vector3(-5.8f,0,7),180,"$client",out clientRoot);
+    }
+    void MakeShowroom()
+    {
+        // The stock and market stay in SyncStock's exterior bays. This is a walk-in sales office, not a second car park.
+        var room=new GameObject("Garaj Hikâyesi • satış ofisi");
+        var olive=Mat(new Color(.20f,.255f,.173f));
+        var upper=Mat(new Color(.37f,.40f,.32f));
+        var iron=Mat(new Color(.12f,.145f,.135f));
+        var wood=Mat(new Color(.49f,.28f,.13f));
+        var walnut=Mat(new Color(.27f,.158f,.081f));
+        var leather=Mat(new Color(.35f,.20f,.115f));
+        var linen=Mat(new Color(.62f,.50f,.34f));
+        var cream=Mat(new Color(.78f,.72f,.57f));
+        var slab=Mat(new Color(.68f,.59f,.47f),catalog?.concrete,new Vector2(3.0f,3.0f));
+        var glass=Mat(new Color(.69f,.85f,.82f,.145f));
+        glass.SetFloat("_Mode",3); glass.SetInt("_SrcBlend",(int)UnityEngine.Rendering.BlendMode.One);
+        glass.SetInt("_DstBlend",(int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        glass.SetInt("_ZWrite",0); glass.SetOverrideTag("RenderType","Transparent");
+        glass.DisableKeyword("_ALPHATEST_ON"); glass.DisableKeyword("_ALPHABLEND_ON");
+        glass.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+        glass.SetFloat("_Glossiness",.53f); glass.renderQueue=(int)UnityEngine.Rendering.RenderQueue.Transparent;
+        var lit=Mat(new Color(1,.84f,.55f));
+        lit.EnableKeyword("_EMISSION"); lit.SetColor("_EmissionColor",new Color(1.1f,.66f,.29f)*1.08f);
+        var screen=Mat(new Color(.19f,.28f,.23f));
+        screen.EnableKeyword("_EMISSION"); screen.SetColor("_EmissionColor",new Color(.065f,.14f,.092f));
+        var creamRug=Mat(new Color(.40f,.33f,.226f));
+        GameObject Part(string name,float x,float y,float z,float w,float h,float d,Material mat,bool solid=false)
+        {
+            var piece=Floor(name,new Vector3(x,y,z),new Vector3(w,h,d),mat,solid);
+            piece.transform.SetParent(room.transform,true);
+            return piece;
+        }
+        void Wall(float x,float z,float width,float depth)
+        {
+            Part("Yeşil duvar",x,.75f,z,width,1.50f,depth,olive,true);
+            Part("Üst duvar",x,2.51f,z,width,2.02f,depth,upper,true);
+            Part("Sarı şerit",x,1.46f,z,width+.022f,.115f,depth+.022f,paint);
+        }
+        Part("Atölye betonu", -9.66f,.007f,-.13f,12.24f,.016f,12.7f,slab);
+        Part("Tavan", -9.65f,3.58f,-.10f,12.36f,.17f,12.8f,walnut,true);
+        Wall(-15.86f,-.1f,.2f,12.8f);
+        Wall(-9.68f,6.29f,12.32f,.20f);
+        Part("Cam önü alçak duvar",-9.66f,.38f,-6.40f,12.32f,.76f,.20f,olive,true);
+        Part("Cam üstü kiriş",-9.66f,3.27f,-6.40f,12.32f,.50f,.20f,iron,true);
+        for(int i=0;i<6;i++)
+        {
+            float x=-15.74f+i*2.41f;
+            Part("Cam dikmesi",x,1.91f,-6.39f,.075f,2.42f,.115f,iron,true);
+            if(i<5) Part("Cephe camı",x+1.205f,1.91f,-6.39f,2.36f,2.36f,.025f,glass,true);
+        }
+        Part("Cam yatay kayıt",-9.71f,1.69f,-6.34f,12.10f,.052f,.12f,iron);
+        // Street-facing entrance: almost five metres clear, full-height shop windows on both sides.
+        foreach(float z in new[]{-4.15f,4.86f})
+        {
+            float span=z<0?4.26f:2.78f;
+            Part("Cephe alçak kaidesi",-3.54f,.36f,z,.21f,.72f,span,olive,true);
+            Part("Park manzarası camı",-3.53f,1.88f,z,.027f,2.32f,span-.06f,glass,true);
+            Part("Vitrin yatay kayıt",-3.51f,1.59f,z,.11f,.06f,span,iron);
+        }
+        foreach(float z in new[]{-6.36f,-4.15f,-2.02f,3.46f,4.86f,6.23f})
+            Part("Cephe çelik dikmesi",-3.54f,1.77f,z,.22f,3.54f,.13f,iron,true);
+        Part("Sürgülü kapı üst kutusu",-3.50f,3.26f,-.07f,.46f,.53f,12.66f,iron,true);
+        for(int i=0;i<5;i++) Part("Yukarı toplanmış kepenk çıtası",-3.47f,3.04f+i*.075f,.72f,.19f,.047f,5.34f,cream);
+        Part("Düz giriş eşiği",-3.49f,.014f,.72f,1.02f,.024f,5.35f,iron);
+        Part("Yağmur ızgarası",-2.91f,.01f,.73f,.21f,.015f,5.25f,iron);
+        // Warm fixtures: one unshadowed punctual light per side; daylight remains the only shadow caster.
+        for(int i=0;i<5;i++) Part("Tavan kirişi",-9.68f,3.39f,-5.39f+2.64f*i,12.26f,.17f,.16f,iron);
+        foreach(var p in new[]{new Vector3(-7.05f,3.27f,3.94f),new Vector3(-10.50f,3.27f,-2.85f),
+                               new Vector3(-6.15f,3.27f,-3.16f),new Vector3(-13.14f,3.27f,3.49f)})
+        {
+            Part("Endüstriyel armatür",p.x,3.37f,p.z,1.46f,.11f,.37f,iron);
+            Part("Sıcak ışık difüzörü",p.x,3.295f,p.z,1.35f,.045f,.26f,lit);
+        }
+        foreach(var p in new[]{new Vector3(-7.45f,2.93f,3.12f),new Vector3(-10.15f,2.99f,-2.37f)})
+        {
+            var lamp=new GameObject("Sıcak galeri ışığı").AddComponent<Light>();
+            lamp.transform.SetParent(room.transform,false); lamp.transform.position=p;
+            lamp.type=LightType.Point;lamp.range=7.8f;lamp.intensity=1.22f;
+            lamp.color=new Color(1f,.79f,.53f);lamp.shadows=LightShadows.None;
+        }
+        // Accessible desk, with the same interaction identifier and NPCs as before.
+        var counter=Part("Satış masası", -7.22f,.43f,4.54f,2.62f,.86f,.92f,wood,true);
+        hits[counter.transform]="$desk";
+        var top=Part("Satış masası tezgâhı",-7.22f,.91f,4.53f,2.78f,.115f,1.04f,walnut,true);
+        hits[top.transform]="$desk";
+        Part("Masa alt lambri",-7.22f,.16f,4.065f,2.52f,.17f,.032f,walnut);
+        for(int i=0;i<3;i++) Part("Masa paneli",-8.04f+i*.82f,.47f,4.074f,.72f,.48f,.031f,wood);
+        // Compact period terminal built from the same spare rectangular shapes as the room.
+        Part("Terminal kasa",-6.61f,1.18f,4.52f,.41f,.35f,.36f,cream);
+        Part("Terminal ekranı",-6.61f,1.19f,4.702f,.32f,.245f,.027f,screen);
+        Part("Terminal kaide",-6.61f,.99f,4.54f,.34f,.055f,.30f,iron);
+        Part("Klavye",-6.61f,.979f,4.80f,.34f,.025f,.13f,cream);
+        for(int i=0;i<4;i++) Part("Sözleşme dosyası",-7.96f,.977f+i*.031f,4.48f,.34f,.024f,.26f,i%2==0?cream:olive);
+        Part("Tabela çerçevesi",-7.29f,2.62f,6.135f,3.17f,.77f,.13f,walnut);
+        Part("Tabela yüzeyi",-7.29f,2.62f,6.05f,3.03f,.63f,.046f,iron);
+        Label("GARAJ HİKÂYESİ",new Vector3(-7.29f,2.62f,6.013f),0,.115f);
+        Part("Anahtarlık panosu",-5.04f,1.76f,6.13f,.94f,.62f,.12f,wood);
+        for(int i=0;i<7;i++)
+        {
+            float x=-5.36f+(i%4)*.21f, y=1.86f-(i/4)*.26f;
+            Part("Anahtar kancası",x,y+.055f,6.04f,.061f,.034f,.055f,iron);
+            Part("Anahtar etiketi",x,y-.014f,6.04f,.070f,.104f,.025f,i%2==0?cream:paint);
+        }
+        Part("Dosya dolabı",-4.55f,.83f,5.79f,.61f,1.65f,.66f,iron,true);
+        for(int i=0;i<4;i++)
+        {
+            float y=.26f+i*.36f;
+            Part("Dosya çekmecesi",-4.55f,y,5.447f,.53f,.32f,.043f,upper);
+            Part("Dosya çekmece kulbu",-4.55f,y+.09f,5.412f,.153f,.033f,.038f,cream);
+        }
+        Part("Bekleme köşesi halısı",-12.64f,.025f,4.86f,3.65f,.02f,2.22f,creamRug);
+        for (int i=0;i<9;i++)
+            Part("Halı çizgisi",-14.18f+i*.39f,.037f,4.86f,.035f,.005f,2.06f,linen);
+        var guestChair=Resources.Load<GameObject>("Showroom/GuestChair");
+        var plantPrefab=Resources.Load<GameObject>("Showroom/OfficePlant");
+        if(plantPrefab!=null)
+        {
+            var plantAtlas=Resources.Load<Texture2D>("Showroom/OfficePlantAtlas");
+            var plantMat=Mat(Color.white,plantAtlas);
+            var plant=Instantiate(plantPrefab,new Vector3(-14.89f,0,5.62f),Quaternion.identity,room.transform);
+            var plantBounds=NormalizeFloor(plant);
+            if(plantBounds.size.y>.01f) {plant.transform.localScale*=1.27f/plantBounds.size.y;NormalizeFloor(plant);}
+            if(plantAtlas!=null)
+                foreach(var renderer in plant.GetComponentsInChildren<Renderer>()) renderer.sharedMaterial=plantMat;
+        }
+        foreach(float x in new[]{-13.82f,-11.57f})
+        {
+            // Ready-made Quaternius furniture, fitted to the showroom and recolored.
+            if(guestChair!=null)
+            {
+                var seat=Instantiate(guestChair,new Vector3(x,0,5.51f),Quaternion.Euler(0,180,0),room.transform);
+                var b=NormalizeFloor(seat);
+                if(b.size.y>.10f) {seat.transform.localScale*=.89f/b.size.y; NormalizeFloor(seat);}
+                foreach(var renderer in seat.GetComponentsInChildren<Renderer>())
+                {
+                    var materials=renderer.sharedMaterials;
+                    for(int i=0;i<materials.Length;i++)
+                        materials[i]=materials[i]!=null && materials[i].name.IndexOf("Chair",StringComparison.OrdinalIgnoreCase)>=0?leather:iron;
+                    renderer.sharedMaterials=materials;
+                }
+                Part("Bekleme sandalyesi çarpışması",x,.40f,5.51f,.64f,.80f,.58f,iron,true).GetComponent<Renderer>().enabled=false;
+            }
+            else
+            {
+                Part("Bekleme koltuğu şasesi",x,.36f,5.52f,.81f,.15f,.81f,walnut,true);
+                Part("Deri oturak",x,.46f,5.49f,.79f,.15f,.69f,leather);
+                Part("Deri sırtlık",x,.78f,5.84f,.79f,.58f,.15f,leather,true);
+                foreach(float off in new[]{-.39f,.39f})
+                    Part("Kolçak",x+off,.58f,5.53f,.078f,.24f,.72f,walnut);
+                for(int i=0;i<4;i++) Part("Sandalye ayağı",x+((i%2==0)?-.30f:.30f),.165f,5.52f+(i<2?-.28f:.28f),.074f,.33f,.074f,iron);
+            }
+        }
+        Part("Bekleme sehpası",-12.69f,.39f,5.28f,.80f,.10f,.67f,wood,true);
+        Part("Sehpa ayağı",-12.69f,.17f,5.28f,.45f,.34f,.39f,iron);
+        Part("Sehpada dergi",-12.79f,.447f,5.20f,.25f,.019f,.20f,cream);
+        // Small old town garage details: baseboards and stripes, not floating labels or an indoor car display.
+        Part("Duvar alt süpürgelik",-9.66f,.08f,6.147f,12.10f,.16f,.08f,iron);
+        Part("Duvar resmi çerçevesi",-13.02f,2.34f,6.132f,.95f,1.12f,.095f,walnut);
+        Part("Duvar resmi krem paspartu",-13.02f,2.34f,6.067f,.81f,.94f,.028f,cream);
+        Part("Duvar resmi renk alanı",-13.02f,2.34f,6.049f,.69f,.77f,.014f,olive);
+        var clock=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        clock.name="Galeri saati";clock.transform.SetParent(room.transform,false);
+        clock.transform.SetPositionAndRotation(new Vector3(-11.47f,2.62f,6.111f),Quaternion.Euler(90,0,0));
+        clock.transform.localScale=new Vector3(.42f,.028f,.42f);clock.GetComponent<Renderer>().sharedMaterial=cream;
+        Destroy(clock.GetComponent<Collider>());
+        Part("Saat akrebi",-11.44f,2.64f,6.075f,.098f,.019f,.013f,iron).transform.rotation=Quaternion.Euler(0,0,36);
+        Part("Saat yelkovanı",-11.48f,2.67f,6.074f,.019f,.145f,.013f,iron).transform.rotation=Quaternion.Euler(0,0,22);
+        clerk=CreateNpc(0,"Galeri çalışanı",new Vector3(-7.22f,0,5.32f),180,"$desk",out _);
+        client=CreateNpc(1,"Alıcı",new Vector3(-2.20f,0,.96f),270,"$client",out clientRoot);
     }
     Animator CreateNpc(int index,string name,Vector3 pos,float yaw,string interaction,out Transform root)
     {
