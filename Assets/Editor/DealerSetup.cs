@@ -13,7 +13,7 @@ public static class DealerSetup
     const string Scene = "Assets/Scenes/Garaj.unity";
     const string Data = "Assets/Resources/DealerCatalog.asset";
     const string Third = "Assets/ThirdParty/";
-    const string Version = "setup-04";
+    const string Version = "setup-05";
     static DealerSetup()
     {
         EditorApplication.delayCall += () =>
@@ -54,6 +54,7 @@ public static class DealerSetup
         p.concrete=Texture("PolyHaven/Concrete.jpg");
         p.sky=Texture("PolyHaven/Sky.hdr");
         p.surfaceShader=Shader.Find("Standard");
+        PrepareShowroomShader(p.surfaceShader);
         p.skyShader=Shader.Find("Skybox/Panoramic");
         p.engine=Sound("Engine");
         p.engineLow=Sound("EngineLow");
@@ -72,6 +73,34 @@ public static class DealerSetup
         PlayerSettings.runInBackground=false;
         AssetDatabase.SaveAssets();
         File.WriteAllText("Library/GarajHikayesi-"+Version,Version);
+    }
+    // Keep the Standard shader variants that are assigned dynamically when the showroom is constructed.
+    static void PrepareShowroomShader(Shader shader)
+    {
+        const string root="Assets/Resources/Showroom/Look/";
+        var normal=AssetDatabase.LoadAssetAtPath<Texture2D>(root+"FloorNormal.jpg");
+        var surface=AssetDatabase.LoadAssetAtPath<Texture2D>(root+"FloorSurface.png");
+        if (shader == null || normal == null || surface == null)
+            throw new InvalidOperationException("Galeri doku paketi eksik.");
+        foreach (bool withSurface in new[]{false,true})
+        {
+            var path="Assets/Resources/Showroom-"+(withSurface?"Pbr":"Normal")+".mat";
+            var sample=AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (sample==null)
+            {
+                sample=new Material(shader);
+                AssetDatabase.CreateAsset(sample,path);
+            }
+            sample.SetTexture("_BumpMap",normal);
+            sample.EnableKeyword("_NORMALMAP");
+            if (withSurface)
+            {
+                sample.SetTexture("_MetallicGlossMap",surface);
+                sample.SetTexture("_OcclusionMap",surface);
+                sample.EnableKeyword("_METALLICGLOSSMAP");
+            }
+            EditorUtility.SetDirty(sample);
+        }
     }
     static Texture2D Texture(string path)=>AssetDatabase.LoadAssetAtPath<Texture2D>(Third+path);
     static AudioClip Sound(string name)=>AssetDatabase.LoadAssetAtPath<AudioClip>(Third+"Sound/"+name+".wav");
@@ -150,8 +179,7 @@ public static class DealerSetup
         ConfigureWeb();
         RunWebBuild(args[i+1]);
     }
-    // Unity Build Automation calls this pre-export hook before its WebGL player build.
-    public static void ConfigureWeb()
+    static void ConfigureWeb()
     {
         Prepare();
         // Pages cannot attach Brotli/gzip response headers: the loader decompresses itself.

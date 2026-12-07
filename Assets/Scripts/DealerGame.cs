@@ -345,32 +345,39 @@ public sealed class DealerGame : MonoBehaviour
     void MakeLocation()
     {
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(.66f,.73f,.76f);
-        RenderSettings.ambientEquatorColor = new Color(.48f,.49f,.47f);
-        RenderSettings.ambientGroundColor = new Color(.29f,.27f,.22f);
+        RenderSettings.ambientSkyColor = new Color(.69f,.67f,.64f);
+        RenderSettings.ambientEquatorColor = new Color(.50f,.44f,.39f);
+        RenderSettings.ambientGroundColor = new Color(.33f,.26f,.20f);
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
         RenderSettings.fogStartDistance = 75;
         RenderSettings.fogEndDistance = 174;
-        RenderSettings.fogColor = new Color(.65f,.73f,.75f);
-        if (catalog != null && catalog.sky != null)
+        RenderSettings.fogColor = new Color(.80f,.70f,.60f);
+        var sunset = Resources.Load<Texture2D>("Showroom/Look/SunsetSky");
+        if (catalog != null && (sunset != null || catalog.sky != null))
         {
             Shader s = catalog.skyShader != null ? catalog.skyShader : Shader.Find("Skybox/Panoramic");
             if (s != null)
             {
                 var sky = new Material(s);
-                sky.SetTexture("_MainTex", catalog.sky);
-                sky.SetFloat("_Exposure", .84f);
-                sky.SetFloat("_Rotation", 28);
+                sky.SetTexture("_MainTex", sunset != null ? sunset : catalog.sky);
+                sky.SetColor("_Tint",new Color(.56f,.50f,.455f));
+                sky.SetFloat("_Exposure", .97f);
+                sky.SetFloat("_Rotation", 148);
                 RenderSettings.skybox = sky;
             }
         }
         var sun = new GameObject("İkindi güneşi").AddComponent<Light>();
         sun.type = LightType.Directional;
-        sun.transform.rotation = Quaternion.Euler(47, -132, 0);
-        sun.intensity = 1.16f;
-        sun.color = new Color(1,.833f,.662f);
+        // A single shadow source: low sunlight crosses the tall south windows onto the concrete.
+        sun.transform.rotation = Quaternion.Euler(24, 23, 0);
+        sun.intensity = 1.58f;
+        sun.color = new Color(1,.755f,.505f);
+        sun.shadowStrength = .82f;
+        sun.shadowBias = .043f;
+        sun.shadowNormalBias = .27f;
         sun.shadows = LightShadows.Soft;
+        RenderSettings.sun = sun;
         asphalt = Mat(new Color(.74f,.72f,.69f), catalog?.asphalt, new Vector2(8, 16));
         if(catalog != null && catalog.asphaltNormal != null && asphalt.HasProperty("_BumpMap"))
         {
@@ -422,16 +429,19 @@ public sealed class DealerGame : MonoBehaviour
     {
         // The stock and market stay in SyncStock's exterior bays. This is a walk-in sales office, not a second car park.
         var room=new GameObject("Garaj Hikâyesi • satış ofisi");
-        var olive=Mat(new Color(.20f,.255f,.173f));
-        var upper=Mat(new Color(.37f,.40f,.32f));
-        var iron=Mat(new Color(.12f,.145f,.135f));
-        var wood=Mat(new Color(.49f,.28f,.13f));
-        var walnut=Mat(new Color(.27f,.158f,.081f));
-        var leather=Mat(new Color(.35f,.20f,.115f));
+        var olive=ShowroomSurface("WallSkirtColor","Wall",Color.white,new Vector2(4.5f,1),.19f,.50f);
+        var upper=ShowroomSurface("WallColor","Wall",Color.white,new Vector2(4.5f,1),.23f,.53f);
+        var iron=ShowroomSurface("IronColor",null,Color.white,Vector2.one,.32f,0,.32f);
+        var wood=ShowroomSurface("WoodColor","Wood",new Color(.95f,.88f,.76f),new Vector2(1.3f,.70f),.51f,.47f);
+        var walnut=ShowroomSurface("WoodColor","Wood",new Color(.67f,.56f,.44f),new Vector2(1.2f,.61f),.43f,.28f);
+        var leather=ShowroomSurface("LeatherColor","Leather",Color.white,new Vector2(1.2f,1.2f),.36f,.46f);
         var linen=Mat(new Color(.62f,.50f,.34f));
         var cream=Mat(new Color(.78f,.72f,.57f));
-        var slab=Mat(new Color(.68f,.59f,.47f),catalog?.concrete,new Vector2(3.0f,3.0f));
-        var glass=Mat(new Color(.69f,.85f,.82f,.145f));
+        var slab=ShowroomSurface("FloorColor","Floor",Color.white,new Vector2(2.35f,2.42f),.63f,.40f);
+        var soffit=new Material(walnut) { mainTextureScale=new Vector2(2.8f,2.5f) };
+        soffit.SetTextureScale("_BumpMap",soffit.mainTextureScale);
+        soffit.SetTextureScale("_MetallicGlossMap",soffit.mainTextureScale);
+        var glass=Mat(new Color(.87f,.92f,.89f,.075f));
         glass.SetFloat("_Mode",3); glass.SetInt("_SrcBlend",(int)UnityEngine.Rendering.BlendMode.One);
         glass.SetInt("_DstBlend",(int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
         glass.SetInt("_ZWrite",0); glass.SetOverrideTag("RenderType","Transparent");
@@ -443,31 +453,45 @@ public sealed class DealerGame : MonoBehaviour
         var screen=Mat(new Color(.19f,.28f,.23f));
         screen.EnableKeyword("_EMISSION"); screen.SetColor("_EmissionColor",new Color(.065f,.14f,.092f));
         var creamRug=Mat(new Color(.40f,.33f,.226f));
+        var ochre=Mat(new Color(.77f,.475f,.115f));
+        var galleryGlass = new Material(glass);
+        var detailBatches = new Dictionary<Material,List<GameObject>>();
         GameObject Part(string name,float x,float y,float z,float w,float h,float d,Material mat,bool solid=false)
         {
             var piece=Floor(name,new Vector3(x,y,z),new Vector3(w,h,d),mat,solid);
             piece.transform.SetParent(room.transform,true);
+            if (mat == glass || mat == galleryGlass)
+                piece.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (!solid && (name == "Izgara dişi" || name == "Tavan lambrisi" ||
+                          name == "Armatür askısı" || name == "Sıcak çift tüplü armatür" ||
+                          name == "Kepenk üst cam dikmesi" || name.StartsWith("Pencere çelik",StringComparison.Ordinal)))
+            {
+                if (!detailBatches.TryGetValue(mat,out var parts)) detailBatches[mat] = parts = new List<GameObject>();
+                parts.Add(piece);
+            }
             return piece;
         }
         void Wall(float x,float z,float width,float depth)
         {
             Part("Yeşil duvar",x,.75f,z,width,1.50f,depth,olive,true);
             Part("Üst duvar",x,2.51f,z,width,2.02f,depth,upper,true);
-            Part("Sarı şerit",x,1.46f,z,width+.022f,.115f,depth+.022f,paint);
+            Part("Sarı şerit",x,1.46f,z,width+.022f,.115f,depth+.022f,ochre);
         }
         Part("Atölye betonu", -9.66f,.007f,-.13f,12.24f,.016f,12.7f,slab);
-        Part("Tavan", -9.65f,3.58f,-.10f,12.36f,.17f,12.8f,walnut,true);
+        Part("Tavan", -9.65f,3.58f,-.10f,12.36f,.17f,12.8f,soffit,true);
         Wall(-15.86f,-.1f,.2f,12.8f);
         Wall(-9.68f,6.29f,12.32f,.20f);
         Part("Cam önü alçak duvar",-9.66f,.38f,-6.40f,12.32f,.76f,.20f,olive,true);
         Part("Cam üstü kiriş",-9.66f,3.27f,-6.40f,12.32f,.50f,.20f,iron,true);
-        for(int i=0;i<6;i++)
+        Part("Tek parça yan cam çarpışması",-9.71f,1.91f,-6.39f,12.09f,2.39f,.025f,galleryGlass,true);
+        for(int i=0;i<=10;i++)
         {
-            float x=-15.74f+i*2.41f;
-            Part("Cam dikmesi",x,1.91f,-6.39f,.075f,2.42f,.115f,iron,true);
-            if(i<5) Part("Cephe camı",x+1.205f,1.91f,-6.39f,2.36f,2.36f,.025f,glass,true);
+            float x=-15.74f+i*1.207f;
+            Part("Pencere çelik dikmesi",x,1.91f,-6.375f,.088f,2.42f,.16f,iron);
         }
-        Part("Cam yatay kayıt",-9.71f,1.69f,-6.34f,12.10f,.052f,.12f,iron);
+        for(int i=0;i<3;i++)
+            Part("Pencere çelik yatay kayıt",-9.71f,.82f+i*1.07f,-6.34f,12.13f,.065f,.15f,iron);
+        Part("Pencere eşiği",-9.71f,.764f,-6.325f,12.15f,.067f,.30f,iron);
         // Street-facing entrance: almost five metres clear, full-height shop windows on both sides.
         foreach(float z in new[]{-4.15f,4.86f})
         {
@@ -479,23 +503,32 @@ public sealed class DealerGame : MonoBehaviour
         foreach(float z in new[]{-6.36f,-4.15f,-2.02f,3.46f,4.86f,6.23f})
             Part("Cephe çelik dikmesi",-3.54f,1.77f,z,.22f,3.54f,.13f,iron,true);
         Part("Sürgülü kapı üst kutusu",-3.50f,3.26f,-.07f,.46f,.53f,12.66f,iron,true);
-        for(int i=0;i<5;i++) Part("Yukarı toplanmış kepenk çıtası",-3.47f,3.04f+i*.075f,.72f,.19f,.047f,5.34f,cream);
+        for(int i=0;i<5;i++) Part("Yukarı toplanmış kepenk çıtası",-3.47f,3.04f+i*.075f,.72f,.19f,.047f,5.34f,walnut);
+        Part("Kepenk üst camı",-3.48f,2.64f,.72f,.035f,.49f,5.23f,glass);
+        Part("Kepenk üst cam alt traversi",-3.48f,2.375f,.72f,.16f,.085f,5.35f,iron);
+        for(int i=0;i<5;i++) Part("Kepenk üst cam dikmesi",-3.48f,2.65f,-1.86f+i*1.285f,.12f,.58f,.062f,iron);
         Part("Düz giriş eşiği",-3.49f,.014f,.72f,1.02f,.024f,5.35f,iron);
-        Part("Yağmur ızgarası",-2.91f,.01f,.73f,.21f,.015f,5.25f,iron);
-        // Warm fixtures: one unshadowed punctual light per side; daylight remains the only shadow caster.
+        Part("Yağmur ızgarası tabanı",-2.91f,.01f,.73f,.24f,.015f,5.25f,iron);
+        for(int i=0;i<23;i++) Part("Izgara dişi",-2.91f,.021f,-1.69f+i*.22f,.196f,.014f,.035f,walnut);
+        // Warm fixtures: two unshadowed lights; daylight remains the only shadow caster.
         for(int i=0;i<5;i++) Part("Tavan kirişi",-9.68f,3.39f,-5.39f+2.64f*i,12.26f,.17f,.16f,iron);
+        for(int i=0;i<12;i++) Part("Tavan lambrisi",-15.13f+i*.99f,3.495f,-.10f,.042f,.040f,12.56f,wood);
+        for(int i=0;i<3;i++) Part("Taşıyıcı tavan profili",-14.35f+i*4.45f,3.415f,-.10f,.21f,.147f,12.40f,iron);
         foreach(var p in new[]{new Vector3(-7.05f,3.27f,3.94f),new Vector3(-10.50f,3.27f,-2.85f),
                                new Vector3(-6.15f,3.27f,-3.16f),new Vector3(-13.14f,3.27f,3.49f)})
         {
-            Part("Endüstriyel armatür",p.x,3.37f,p.z,1.46f,.11f,.37f,iron);
-            Part("Sıcak ışık difüzörü",p.x,3.295f,p.z,1.35f,.045f,.26f,lit);
+            Part("Endüstriyel armatür",p.x,3.275f,p.z,1.53f,.11f,.32f,iron);
+            foreach(float side in new[]{-.53f,.53f})
+                Part("Armatür askısı",p.x+side,3.387f,p.z,.031f,.18f,.031f,iron);
+            foreach(float side in new[]{-.069f,.069f})
+                Part("Sıcak çift tüplü armatür",p.x,3.205f,p.z+side,1.375f,.034f,.078f,lit);
         }
         foreach(var p in new[]{new Vector3(-7.45f,2.93f,3.12f),new Vector3(-10.15f,2.99f,-2.37f)})
         {
             var lamp=new GameObject("Sıcak galeri ışığı").AddComponent<Light>();
             lamp.transform.SetParent(room.transform,false); lamp.transform.position=p;
-            lamp.type=LightType.Point;lamp.range=7.8f;lamp.intensity=1.22f;
-            lamp.color=new Color(1f,.79f,.53f);lamp.shadows=LightShadows.None;
+            lamp.type=LightType.Point;lamp.range=6.4f;lamp.intensity=1.38f;
+            lamp.color=new Color(1f,.78f,.53f);lamp.shadows=LightShadows.None;
         }
         // Accessible desk, with the same interaction identifier and NPCs as before.
         var counter=Part("Satış masası", -7.22f,.43f,4.54f,2.62f,.86f,.92f,wood,true);
@@ -510,9 +543,11 @@ public sealed class DealerGame : MonoBehaviour
         Part("Terminal kaide",-6.61f,.99f,4.54f,.34f,.055f,.30f,iron);
         Part("Klavye",-6.61f,.979f,4.80f,.34f,.025f,.13f,cream);
         for(int i=0;i<4;i++) Part("Sözleşme dosyası",-7.96f,.977f+i*.031f,4.48f,.34f,.024f,.26f,i%2==0?cream:olive);
-        Part("Tabela çerçevesi",-7.29f,2.62f,6.135f,3.17f,.77f,.13f,walnut);
-        Part("Tabela yüzeyi",-7.29f,2.62f,6.05f,3.03f,.63f,.046f,iron);
-        Label("GARAJ HİKÂYESİ",new Vector3(-7.29f,2.62f,6.013f),0,.115f);
+        Part("Tabela çerçevesi",-7.29f,2.625f,6.136f,2.67f,.99f,.133f,walnut);
+        Part("Tabelada pirinç kenar",-7.29f,2.625f,6.052f,2.54f,.88f,.038f,ochre);
+        Part("Koyu tabela yüzeyi",-7.29f,2.625f,6.025f,2.49f,.83f,.031f,iron);
+        Label("GARAJ",new Vector3(-7.29f,2.778f,6.002f),0,.062f);
+        Label("HİKÂYESİ",new Vector3(-7.29f,2.474f,6.002f),0,.062f);
         Part("Anahtarlık panosu",-5.04f,1.76f,6.13f,.94f,.62f,.12f,wood);
         for(int i=0;i<7;i++)
         {
@@ -584,6 +619,26 @@ public sealed class DealerGame : MonoBehaviour
         Destroy(clock.GetComponent<Collider>());
         Part("Saat akrebi",-11.44f,2.64f,6.075f,.098f,.019f,.013f,iron).transform.rotation=Quaternion.Euler(0,0,36);
         Part("Saat yelkovanı",-11.48f,2.67f,6.074f,.019f,.145f,.013f,iron).transform.rotation=Quaternion.Euler(0,0,22);
+        foreach (var entry in detailBatches)
+        {
+            var batch = new GameObject("Galeri • birleşik dekor");
+            batch.transform.SetParent(room.transform,false);
+            var combined = new Mesh { name="Galeri sabit detayları" };
+            var instances = new CombineInstance[entry.Value.Count];
+            for (int i=0;i<instances.Length;i++)
+            {
+                var piece=entry.Value[i];
+                instances[i]=new CombineInstance {
+                    mesh=piece.GetComponent<MeshFilter>().sharedMesh,
+                    transform=batch.transform.worldToLocalMatrix * piece.transform.localToWorldMatrix
+                };
+                piece.GetComponent<Renderer>().enabled=false;
+                Destroy(piece);
+            }
+            combined.CombineMeshes(instances,true,true);
+            batch.AddComponent<MeshFilter>().sharedMesh=combined;
+            batch.AddComponent<MeshRenderer>().sharedMaterial=entry.Key;
+        }
         clerk=CreateNpc(0,"Galeri çalışanı",new Vector3(-7.22f,0,5.32f),180,"$desk",out _);
         client=CreateNpc(1,"Alıcı",new Vector3(-2.20f,0,.96f),270,"$client",out clientRoot);
     }
@@ -612,6 +667,34 @@ public sealed class DealerGame : MonoBehaviour
         if(texture!=null) m.mainTexture=texture;
         if(tiling!=Vector2.zero) m.mainTextureScale=tiling;
         if(m.HasProperty("_Glossiness"))m.SetFloat("_Glossiness",.12f);
+        return m;
+    }
+    Material ShowroomSurface(string albedoName,string profile,Color tint,Vector2 tiling,
+                             float gloss,float bump,float metallic=0f)
+    {
+        const string TexRoot="Showroom/Look/";
+        var albedo=Resources.Load<Texture2D>(TexRoot+albedoName);
+        Material m=Mat(albedo!=null?tint:tint*new Color(.52f,.48f,.42f,1),albedo,tiling);
+        m.SetFloat("_Glossiness",gloss);
+        m.SetFloat("_Metallic",metallic);
+        if(string.IsNullOrEmpty(profile)) return m;
+        var normal=Resources.Load<Texture2D>(TexRoot+profile+"Normal");
+        if(normal!=null)
+        {
+            m.SetTexture("_BumpMap",normal);
+            m.SetFloat("_BumpScale",bump);
+            m.EnableKeyword("_NORMALMAP");
+        }
+        var surface=Resources.Load<Texture2D>(TexRoot+profile+"Surface");
+        if(surface!=null)
+        {
+            // Red: metalness; green: ambient occlusion; alpha: smoothness.
+            m.SetTexture("_MetallicGlossMap",surface);
+            m.SetTexture("_OcclusionMap",surface);
+            m.SetFloat("_GlossMapScale",.96f);
+            m.SetFloat("_OcclusionStrength",.72f);
+            m.EnableKeyword("_METALLICGLOSSMAP");
+        }
         return m;
     }
     GameObject Floor(string name,Vector3 pos,Vector3 size,Material m,bool coll=true)

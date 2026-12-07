@@ -24,3 +24,11 @@ FBX'ler hazır animasyonları taşır; Unity'de klip isimleri `HumanArmature|Idl
 
 - GuestChair: [Office Chair, Quaternius](https://poly.pizza/m/UfKvrZBK6C). Kaynak GLB, Unity için FBX'e dönüştürüldü ve oyunda tekrar renklendirildi.
 - OfficePlant ve atlası: [Plant, Quaternius](https://poly.pizza/m/VwXvoIpCHP). Kaynak GLB, Unity için FBX ve PNG'ye dönüştürüldü.
+
+### Galeri yüzeyleri ve gün batımı (CC0)
+
+- Zeminde [Smooth Concrete Floor](https://polyhaven.com/a/smooth_concrete_floor): renk, normal, pürüzlülük ve ortam karartması.
+- Duvarlarda [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall) ve [Worn Plaster Wall](https://polyhaven.com/a/worn_plaster_wall): zeytin yeşiline uyarlanan boya ve alt kenardaki aşınma.
+- Banko ve tavanda [Oak Wood Planks](https://polyhaven.com/a/oak_wood_planks), oturaklarda [Brown Leather](https://polyhaven.com/a/brown_leather), koyu metal profillerde [Rusty Iron](https://polyhaven.com/a/rusty_iron).
+- Gökyüzünde [Grasslands Sunset](https://polyhaven.com/a/grasslands_sunset): 1K panorama, WebGL için renk ayarlı ve sıkıştırılmış.
+- Dokular `Assets/Resources/Showroom/Look` altında. Renk dokuları sRGB, normal ve yüzey haritaları doğrusal; WebGL için 512–1024 piksel kullanıldı. Birleşik yüzey haritalarında kırmızı metaliklik, yeşil ortam karartması, alfa parlaklık haritasıdır.
