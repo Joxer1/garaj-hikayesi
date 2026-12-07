@@ -150,7 +150,8 @@ public static class DealerSetup
         ConfigureWeb();
         RunWebBuild(args[i+1]);
     }
-    static void ConfigureWeb()
+    // Unity Build Automation calls this pre-export hook before its WebGL player build.
+    public static void ConfigureWeb()
     {
         Prepare();
         // Pages cannot attach Brotli/gzip response headers: the loader decompresses itself.
